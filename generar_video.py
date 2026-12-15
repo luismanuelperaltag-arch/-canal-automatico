@@ -413,7 +413,7 @@ def subir_youtube(ruta, guion, noticia):
     descripcion = (
         f"{guion['descripcion']}\n\n"
         f"Fuente de la noticia: {noticia['fuente']} - {noticia['enlace']}\n"
-        f"Resumen elaborado por el canal con palabras propias. Voz generada con inteligencia artificial. "
+        f"Analisis y guion editorial de Que Pasa y Por Que. Resumen elaborado por el canal con palabras propias. Voz generada con inteligencia artificial. "
         f"Videos de archivo: Pixabay (licencia libre).\n\n#Noticias #Actualidad #Analisis"
     )[:4900]
     cuerpo = {
@@ -471,7 +471,7 @@ def producir_uno(historial):
         ensamblar(clips, mp3, trabajo / "subs.ass", final, trabajo)
 
         print(f"6) Subiendo a YouTube ({PRIVACIDAD})...")
-        vid = subir_youtube(final, guion, noticia)
+        shutil.copy(final, RAIZ / "video_final.mp4")            vid = subir_youtube(final, guion, noticia)
         print(f"   Listo: https://youtu.be/{vid}")
     finally:
         shutil.rmtree(trabajo, ignore_errors=True)
