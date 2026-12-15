@@ -159,16 +159,16 @@ def escribir_guion(noticia):
         "Reglas estrictas: (1) usa SOLO los hechos que aparecen en el texto de la noticia; no inventes cifras, "
         "nombres, fechas ni citas; (2) escribe todo con palabras nuevas, sin copiar frases del original; "
         "(3) tono serio y sereno, sin sensacionalismo ni clickbait; (4) si falta un dato, dilo con honestidad "
-        "(por ejemplo 'aun no hay mas detalles'); (5) estructura: gancho de una frase, que paso, por que importa, "
-        "contexto util, cierre breve; (6) sin emojis, sin hashtags, sin acotaciones, sin pedir suscripciones; "
+        "(por ejemplo 'aun no hay mas detalles'); (5) estructura por secciones narradas sin leer titulos: intro breve presentando el canal Que Pasa y Por Que y el tema dirigiendote a la audiencia, que paso con los hechos, contexto y antecedentes, que significa esto y por que importa con analisis propio, "
+        "una opinion editorial razonada y equilibrada dejando claro que es nuestro analisis, y cierre invitando a suscribirse y comentar; tono de presentador humano y cercano; (6) sin emojis, sin hashtags, sin acotaciones; "
         "(7) el guion es texto corrido listo para ser leido en voz alta."
     )
     usuario = (
         f"Noticia (fuente: {noticia['fuente']}):\nTitular: {noticia['titulo']}\nResumen: {noticia['resumen']}\n\n"
         f"Devuelve SOLO un JSON con estas claves:\n"
-        f'"titulo": titulo honesto del video, maximo 90 caracteres;\n'
+        f'"titulo": titulo con gancho y fiel a los hechos, sin clickbait enganoso, maximo 90 caracteres;\n'
         f'"guion": narracion de aproximadamente {objetivo} palabras;\n'
-        f'"descripcion": 2 o 3 oraciones que resuman el video;\n'
+        f'"descripcion": 3 o 4 oraciones con el analisis del canal Que Pasa y Por Que, invitando a comentar y suscribirse;\n'
         f'"etiquetas": lista de 5 a 8 palabras clave en español;\n'
         f'"escenas": lista de exactamente {NUM_ESCENAS} busquedas EN INGLES de 1 a 3 palabras para videos de archivo '
         f"(imagenes genericas y concretas, sin nombres propios, sin marcas, sin personas conocidas)."
@@ -414,7 +414,7 @@ def subir_youtube(ruta, guion, noticia):
         f"{guion['descripcion']}\n\n"
         f"Fuente de la noticia: {noticia['fuente']} - {noticia['enlace']}\n"
         f"Resumen elaborado por el canal con palabras propias. Voz generada con inteligencia artificial. "
-        f"Videos de archivo: Pixabay (licencia libre).\n\n#Shorts #Noticias #Actualidad"
+        f"Videos de archivo: Pixabay (licencia libre).\n\n#Noticias #Actualidad #Analisis"
     )[:4900]
     cuerpo = {
         "snippet": {
