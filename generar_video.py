@@ -29,7 +29,7 @@ MODELOS_GROQ = [m for m in (os.environ.get("GROQ_MODEL"), "llama-3.3-70b-versati
 NOMBRE_CANAL = os.environ.get("NOMBRE_CANAL", "Qué Pasa y Por Qué")
 VOZ = os.environ.get("VOZ", "es-MX-JorgeNeural")
 VELOCIDAD = os.environ.get("VELOCIDAD", "+0%")
-SEGUNDOS = int(os.environ.get("SEGUNDOS_VIDEO", "480"))
+SEGUNDOS = int(os.environ.get("SEGUNDOS_VIDEO", "600"))
 PRIVACIDAD = os.environ.get("PRIVACIDAD", "private")
 CANTIDAD = int(os.environ.get("CANTIDAD", "1") or "1")
 
