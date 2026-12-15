@@ -41,7 +41,7 @@ jobs:
         run: pip install -r requirements.txt
       - name: Generar y publicar
         env:
-          PRIVACIDAD: ${{ github.event.inputs.privacidad || 'private' }}
+          PRIVACIDAD: ${{ github.event.inputs.privacidad || 'public' }}
           CANTIDAD: ${{ github.event.inputs.cantidad || '1' }}
           GROQ_MODEL: openai/gpt-oss-120b
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
