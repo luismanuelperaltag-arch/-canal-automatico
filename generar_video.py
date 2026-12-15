@@ -29,12 +29,12 @@ MODELOS_GROQ = [m for m in (os.environ.get("GROQ_MODEL"), "llama-3.3-70b-versati
 NOMBRE_CANAL = os.environ.get("NOMBRE_CANAL", "Qué Pasa y Por Qué")
 VOZ = os.environ.get("VOZ", "es-MX-JorgeNeural")
 VELOCIDAD = os.environ.get("VELOCIDAD", "+0%")
-SEGUNDOS = int(os.environ.get("SEGUNDOS_VIDEO", "60"))
+SEGUNDOS = int(os.environ.get("SEGUNDOS_VIDEO", "480"))
 PRIVACIDAD = os.environ.get("PRIVACIDAD", "private")
 CANTIDAD = int(os.environ.get("CANTIDAD", "1") or "1")
 
 ANCHO, ALTO = 1080, 1920
-NUM_ESCENAS = 6
+NUM_ESCENAS = 24
 PALABRAS_POR_SEGUNDO = 2.4
 
 # Fuentes de noticias (RSS). Solo se usan como punto de partida: el guion se escribe con palabras nuevas.
@@ -419,7 +419,9 @@ def subir_youtube(ruta, guion, noticia):
     cuerpo = {
         "snippet": {
             "title": guion["titulo"],
-            "description": descripcion,
+            "description": descripcion + "
+
+Análisis y guion editorial de Qué Pasa y Por Qué. Cuéntanos tu opinión en los comentarios y suscríbete para seguir la actualidad con contexto.",
             "tags": guion["etiquetas"],
             "categoryId": "25",
             "defaultLanguage": "es",
