@@ -419,9 +419,7 @@ def subir_youtube(ruta, guion, noticia):
     cuerpo = {
         "snippet": {
             "title": guion["titulo"],
-            "description": descripcion + "
-
-Análisis y guion editorial de Qué Pasa y Por Qué. Cuéntanos tu opinión en los comentarios y suscríbete para seguir la actualidad con contexto.",
+            "description": descripcion,
             "tags": guion["etiquetas"],
             "categoryId": "25",
             "defaultLanguage": "es",
@@ -471,7 +469,7 @@ def producir_uno(historial):
         ensamblar(clips, mp3, trabajo / "subs.ass", final, trabajo)
 
         print(f"6) Subiendo a YouTube ({PRIVACIDAD})...")
-        shutil.copy(final, RAIZ / "video_final.mp4")            vid = subir_youtube(final, guion, noticia)
+        shutil.copy(final, RAIZ / "video_final.mp4"); vid = subir_youtube(final, guion, noticia)
         print(f"   Listo: https://youtu.be/{vid}")
     finally:
         shutil.rmtree(trabajo, ignore_errors=True)
