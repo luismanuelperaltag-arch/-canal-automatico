@@ -35,7 +35,7 @@ CANTIDAD = int(os.environ.get("CANTIDAD", "1") or "1")
 
 ANCHO, ALTO = 1280, 720
 NUM_ESCENAS = 16
-PALABRAS_POR_SEGUNDO = 2.75
+PALABRAS_POR_SEGUNDO = 2.6
 
 # Fuentes de noticias (RSS). Solo se usan como punto de partida: el guion se escribe con palabras nuevas.
 FUENTES = [
@@ -173,21 +173,23 @@ def escribir_guion(noticia):
         f'"escenas": lista de exactamente {NUM_ESCENAS} busquedas EN INGLES de 1 a 3 palabras para videos de archivo '
         f"(imagenes genericas y concretas, sin nombres propios, sin marcas, sin personas conocidas)."
     )
-    for _ in range(3):
-        d = llamar_groq([{"role": "system", "content": sistema}, {"role": "user", "content": usuario}])
-        guion = limpiar_texto(str(d.get("guion", "")))
-        n = len(guion.split())
-        escenas = [str(x).strip() for x in d.get("escenas", []) if str(x).strip()]
-        if objetivo * 0.82 <= n <= objetivo * 1.02 and d.get("titulo") and escenas:
-            etiquetas = [str(x).strip() for x in d.get("etiquetas", []) if str(x).strip()][:8]
-            return {
-                "titulo": limpiar_texto(str(d["titulo"]))[:95],
-                "guion": guion,
-                "descripcion": limpiar_texto(str(d.get("descripcion", ""))),
-                "etiquetas": etiquetas,
-                "escenas": (escenas + BUSQUEDAS_RESPALDO)[:NUM_ESCENAS],
-            }
-        print(f"  (guion con {n} palabras, objetivo {objetivo}; reintento)")
+        mejor, mejor_n = None, 0    
+        for _ in range(5):
+            d = llamar_groq([{"role": "system", "content": sistema}, {"role": "user", "content": usuario}])
+            guion = limpiar_texto(str(d.get("guion", "")))
+            n = len(guion.split())
+            escenas = [str(x).strip() for x in d.get("escenas", []) if str(x).strip()]
+            if objetivo * 0.82 <= n <= objetivo * 1.02 and d.get("titulo") and escenas:
+                etiquetas = [str(x).strip() for x in d.get("etiquetas", []) if str(x).strip()][:8]
+                return {
+                    "titulo": limpiar_texto(str(d["titulo"]))[:95],
+                    "guion": guion,
+                    "descripcion": limpiar_texto(str(d.get("descripcion", ""))),
+                    "etiquetas": etiquetas,
+                    "escenas": (escenas + BUSQUEDAS_RESPALDO)[:NUM_ESCENAS],
+                }
+            mejor, mejor_n = (d, n) if n > mejor_n else (mejor, mejor_n); print(f"  (guion con {n} palabras, objetivo {objetivo}; reintento)")
+    if mejor and mejor_n >= objetivo * 0.65 and mejor.get("titulo"): print(f"  (usando el mejor guion disponible: {mejor_n} palabras)"); return {"titulo": limpiar_texto(str(mejor["titulo"]))[:95], "guion": limpiar_texto(str(mejor.get("guion", ""))), "descripcion": limpiar_texto(str(mejor.get("descripcion", ""))), "etiquetas": [str(x).strip() for x in mejor.get("etiquetas", []) if str(x).strip()][:8], "escenas": ([str(x).strip() for x in mejor.get("escenas", []) if str(x).strip()] + BUSQUEDAS_RESPALDO)[:NUM_ESCENAS]} 
     raise RuntimeError("Groq no entrego un guion con el largo esperado.")
 
 
