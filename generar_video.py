@@ -24,7 +24,7 @@ HISTORIAL = RAIZ / "historial.json"
 
 GROQ_KEY = os.environ.get("GROQ_API_KEY", "")
 PIXABAY_KEY = os.environ.get("PIXABAY_API_KEY", "")
-MODELOS_GROQ = [m for m in (os.environ.get("GROQ_MODEL"), "llama-3.3-70b-versatile", "llama-3.1-8b-instant") if m]
+MODELOS_GROQ = [m for m in (os.environ.get("GROQ_MODEL"), "llama-3.3-70b-versatile", "llama-3.3-70b-versatile") if m]
 
 NOMBRE_CANAL = os.environ.get("NOMBRE_CANAL", "Qué Pasa y Por Qué")
 VOZ = os.environ.get("VOZ", "es-MX-JorgeNeural")
@@ -35,7 +35,7 @@ CANTIDAD = int(os.environ.get("CANTIDAD", "1") or "1")
 
 ANCHO, ALTO = 1280, 720
 NUM_ESCENAS = 16
-PALABRAS_POR_SEGUNDO = 2.55
+PALABRAS_POR_SEGUNDO = 2.75
 
 # Fuentes de noticias (RSS). Solo se usan como punto de partida: el guion se escribe con palabras nuevas.
 FUENTES = [
@@ -178,7 +178,7 @@ def escribir_guion(noticia):
         guion = limpiar_texto(str(d.get("guion", "")))
         n = len(guion.split())
         escenas = [str(x).strip() for x in d.get("escenas", []) if str(x).strip()]
-        if objetivo * 0.88 <= n <= objetivo * 1.15 and d.get("titulo") and escenas:
+        if objetivo * 0.82 <= n <= objetivo * 1.02 and d.get("titulo") and escenas:
             etiquetas = [str(x).strip() for x in d.get("etiquetas", []) if str(x).strip()][:8]
             return {
                 "titulo": limpiar_texto(str(d["titulo"]))[:95],
