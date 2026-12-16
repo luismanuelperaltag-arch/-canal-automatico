@@ -173,8 +173,8 @@ def escribir_guion(noticia):
         f'"escenas": lista de exactamente {NUM_ESCENAS} busquedas EN INGLES de 1 a 3 palabras para videos de archivo '
         f"(imagenes genericas y concretas, sin nombres propios, sin marcas, sin personas conocidas)."
     )
-        mejor, mejor_n = None, 0    
-        for _ in range(5):
+    mejor, mejor_n = None, 0    
+    for _ in range(5):
             d = llamar_groq([{"role": "system", "content": sistema}, {"role": "user", "content": usuario}])
             guion = limpiar_texto(str(d.get("guion", "")))
             n = len(guion.split())
