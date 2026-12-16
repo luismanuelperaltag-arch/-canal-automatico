@@ -178,7 +178,7 @@ def escribir_guion(noticia):
         guion = limpiar_texto(str(d.get("guion", "")))
         n = len(guion.split())
         escenas = [str(x).strip() for x in d.get("escenas", []) if str(x).strip()]
-        if objetivo * 0.6 <= n <= objetivo * 1.5 and d.get("titulo") and escenas:
+        if objetivo * 0.88 <= n <= objetivo * 1.15 and d.get("titulo") and escenas:
             etiquetas = [str(x).strip() for x in d.get("etiquetas", []) if str(x).strip()][:8]
             return {
                 "titulo": limpiar_texto(str(d["titulo"]))[:95],
