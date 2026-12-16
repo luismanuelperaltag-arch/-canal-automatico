@@ -24,7 +24,7 @@ HISTORIAL = RAIZ / "historial.json"
 
 GROQ_KEY = os.environ.get("GROQ_API_KEY", "")
 PIXABAY_KEY = os.environ.get("PIXABAY_API_KEY", "")
-MODELOS_GROQ = [m for m in (os.environ.get("GROQ_MODEL"), "llama-3.3-70b-versatile", "llama-3.3-70b-versatile") if m]
+MODELOS_GROQ = [m for m in (os.environ.get("GROQ_MODEL"), "openai/gpt-oss-120b", "openai/gpt-oss-120b") if m]
 
 NOMBRE_CANAL = os.environ.get("NOMBRE_CANAL", "Qué Pasa y Por Qué")
 VOZ = os.environ.get("VOZ", "es-MX-JorgeNeural")
