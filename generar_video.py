@@ -29,13 +29,13 @@ MODELOS_GROQ = [m for m in (os.environ.get("GROQ_MODEL"), "llama-3.3-70b-versati
 NOMBRE_CANAL = os.environ.get("NOMBRE_CANAL", "Qué Pasa y Por Qué")
 VOZ = os.environ.get("VOZ", "es-MX-JorgeNeural")
 VELOCIDAD = os.environ.get("VELOCIDAD", "+0%")
-SEGUNDOS = int(os.environ.get("SEGUNDOS_VIDEO", "600"))
+SEGUNDOS = int(os.environ.get("SEGUNDOS_VIDEO", "480"))
 PRIVACIDAD = os.environ.get("PRIVACIDAD", "private")
 CANTIDAD = int(os.environ.get("CANTIDAD", "1") or "1")
 
-ANCHO, ALTO = 1080, 1920
-NUM_ESCENAS = 24
-PALABRAS_POR_SEGUNDO = 2.4
+ANCHO, ALTO = 1280, 720
+NUM_ESCENAS = 16
+PALABRAS_POR_SEGUNDO = 2.55
 
 # Fuentes de noticias (RSS). Solo se usan como punto de partida: el guion se escribe con palabras nuevas.
 FUENTES = [
@@ -126,7 +126,7 @@ def elegir_noticia(historial):
 def llamar_groq(mensajes):
     ultimo = "sin respuesta"
     for modelo in MODELOS_GROQ:
-        for intento in range(2):
+        for intento in range(3):
             try:
                 r = requests.post(
                     "https://api.groq.com/openai/v1/chat/completions",
@@ -173,7 +173,7 @@ def escribir_guion(noticia):
         f'"escenas": lista de exactamente {NUM_ESCENAS} busquedas EN INGLES de 1 a 3 palabras para videos de archivo '
         f"(imagenes genericas y concretas, sin nombres propios, sin marcas, sin personas conocidas)."
     )
-    for _ in range(2):
+    for _ in range(3):
         d = llamar_groq([{"role": "system", "content": sistema}, {"role": "user", "content": usuario}])
         guion = limpiar_texto(str(d.get("guion", "")))
         n = len(guion.split())
@@ -269,7 +269,7 @@ def crear_subtitulos(palabras, dur_total, ruta_ass):
     grupos, actual = [], []
     for p in palabras:
         actual.append(p)
-        if len(actual) >= 4 or re.search(r"[.!?;:,]$", p[2]):
+        if len(actual) >= 6 or re.search(r"[.!?;:,]$", p[2]):
             grupos.append(actual)
             actual = []
     if actual:
@@ -282,8 +282,8 @@ def crear_subtitulos(palabras, dur_total, ruta_ass):
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
         "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
         "MarginL, MarginR, MarginV, Encoding\n"
-        "Style: Sub,DejaVu Sans,80,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,0,2,80,80,520,1\n"
-        "Style: Marca,DejaVu Sans,44,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,0,8,60,60,170,1\n\n"
+        "Style: Sub,DejaVu Sans,52,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,0,2,60,60,48,1\n"
+        "Style: Marca,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,0,8,40,40,30,1\n\n"
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
     lineas = [f"Dialogue: 0,{tiempo_ass(0)},{tiempo_ass(dur_total)},Marca,,0,0,0,,{escapar_ass(NOMBRE_CANAL)}"]
@@ -315,7 +315,7 @@ def buscar_clip(termino, ya_usados):
     for h in hits:
         if h.get("id") in ya_usados:
             continue
-        for tam in ("large", "medium", "small"):
+        for tam in ("medium", "small", "large"):
             u = (h.get("videos", {}).get(tam) or {}).get("url")
             if u:
                 return h["id"], u
@@ -374,20 +374,20 @@ def ensamblar(clips, audio, ass, salida, trabajo):
     por_escena = dur / len(clips)
     vf = (
         f"scale={ANCHO}:{ALTO}:force_original_aspect_ratio=increase,"
-        f"crop={ANCHO}:{ALTO},fps=30,setsar=1,format=yuv420p"
+        f"crop={ANCHO}:{ALTO},fps=25,setsar=1,format=yuv420p"
     )
     listos = []
     for i, c in enumerate(clips):
         out = trabajo / f"escena_{i}.mp4"
         ejecutar(["ffmpeg", "-y", "-stream_loop", "-1", "-i", str(c), "-t", f"{por_escena:.3f}", "-vf", vf,
-                  "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", str(out)])
+                  "-an", "-c:v", "libx264", "-preset", "superfast", "-crf", "26", str(out)])
         listos.append(out)
     lista = trabajo / "lista.txt"
     lista.write_text("".join(f"file '{p.as_posix()}'\n" for p in listos), encoding="utf-8")
     fondo = trabajo / "fondo.mp4"
     ejecutar(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(lista), "-c", "copy", str(fondo)])
     ejecutar(["ffmpeg", "-y", "-i", "fondo.mp4", "-i", Path(audio).name, "-vf", f"ass={Path(ass).name}",
-              "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+              "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "superfast", "-crf", "26",
               "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart",
               Path(salida).name], cwd=str(trabajo))
 
@@ -430,7 +430,7 @@ def subir_youtube(ruta, guion, noticia):
     try:
         req = yt.videos().insert(
             part="snippet,status", body=cuerpo,
-            media_body=MediaFileUpload(str(ruta), mimetype="video/mp4", chunksize=-1, resumable=True),
+            media_body=MediaFileUpload(str(ruta), mimetype="video/mp4", chunksize=8 * 1024 * 1024, resumable=True),
         )
         resp = None
         while resp is None:
