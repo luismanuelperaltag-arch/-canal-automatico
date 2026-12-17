@@ -3,12 +3,21 @@ name: publicar video
 on:
   schedule:
     - cron: "7 2 * * *"
+    - cron: "37 5 * * *"  # 06:37 CET, corto de guerra (150 s)
     - cron: "7 7 * * *"
+    - cron: "37 9 * * *"  # 10:37 CET, corto de guerra (150 s)
     - cron: "7 12 * * *"
+    - cron: "37 14 * * *"  # 15:37 CET, corto de guerra (150 s)
     - cron: "7 17 * * *"
+    - cron: "37 19 * * *"  # 20:37 CET, corto de guerra (150 s)
     - cron: "7 22 * * *"
   workflow_dispatch:
     inputs:
+      tipo:
+        description: "Tipo de video (largo o guerra)"
+        default: "largo"
+        type: choice
+        options: [largo, guerra]
       privacidad:
         description: "Privacidad (private, unlisted o public)"
         default: "private"
@@ -39,10 +48,20 @@ jobs:
         run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: Instalar dependencias
         run: pip install -r requirements.txt
+      - name: Restaurar historial (para no repetir temas)
+        uses: actions/cache@v4
+        with:
+          path: historial.json
+          key: historial-${{ github.run_id }}
+          restore-keys: |
+            historial-
       - name: Generar y publicar
         env:
           PRIVACIDAD: ${{ github.event.inputs.privacidad || 'public' }}
           CANTIDAD: ${{ github.event.inputs.cantidad || '1' }}
+          SEGUNDOS_VIDEO: ${{ ((github.event.schedule == '37 5 * * *' || github.event.schedule == '37 9 * * *' || github.event.schedule == '37 14 * * *' || github.event.schedule == '37 19 * * *') || github.event.inputs.tipo == 'guerra') && '150' || '480' }}
+          TEMA: ${{ ((github.event.schedule == '37 5 * * *' || github.event.schedule == '37 9 * * *' || github.event.schedule == '37 14 * * *' || github.event.schedule == '37 19 * * *') || github.event.inputs.tipo == 'guerra') && 'guerra' || 'general' }}
+          NUM_ESCENAS: ${{ ((github.event.schedule == '37 5 * * *' || github.event.schedule == '37 9 * * *' || github.event.schedule == '37 14 * * *' || github.event.schedule == '37 19 * * *') || github.event.inputs.tipo == 'guerra') && '8' || '16' }}
           GROQ_MODEL: openai/gpt-oss-120b
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
@@ -56,6 +75,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: video-${{ github.run_number }}
-          path: video_final.mp4
+          path: |
+            video_final.mp4
+            historial.json
           retention-days: 7
           if-no-files-found: ignore
