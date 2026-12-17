@@ -51,7 +51,6 @@ FUENTES_DOMINICANAS = [
     ("Diario Libre", "https://www.diariolibre.com/rss/actualidad.xml"),
     ("Diario Libre", "https://www.diariolibre.com/rss/politica.xml"),
     ("El Nuevo Diario", "https://elnuevodiario.com.do/feed/"),
-    ("Acento", "https://acento.com.do/feed/"),
     ("CDN", "https://cdn.com.do/feed/"),
 ]
 FUENTES += FUENTES_DOMINICANAS
