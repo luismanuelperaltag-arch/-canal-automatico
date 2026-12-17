@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -34,7 +35,8 @@ PRIVACIDAD = os.environ.get("PRIVACIDAD", "private")
 CANTIDAD = int(os.environ.get("CANTIDAD", "1") or "1")
 
 ANCHO, ALTO = 1280, 720
-NUM_ESCENAS = 16
+NUM_ESCENAS = int(os.environ.get("NUM_ESCENAS", "16") or "16")
+TEMA = (os.environ.get("TEMA", "general") or "general").strip().lower()
 PALABRAS_POR_SEGUNDO = 2.6
 
 # Fuentes de noticias (RSS). Solo se usan como punto de partida: el guion se escribe con palabras nuevas.
@@ -90,7 +92,7 @@ def se_parece(a, b):
     return len(pa & pb) / len(pa | pb) > 0.5
 
 
-def elegir_noticia(historial):
+def elegir_noticia(historial, tema="general"):
     usados = {v["id"] for v in historial["videos"]}
     titulos_previos = [v["titulo_fuente"] for v in historial["videos"][-60:] if "titulo_fuente" in v]
     candidatos = []
@@ -116,6 +118,22 @@ def elegir_noticia(historial):
             candidatos.append({"id": ident, "titulo": titulo, "resumen": resumen[:1500], "enlace": enlace, "fuente": nombre})
     if not candidatos:
         raise RuntimeError("No encontre noticias nuevas en las fuentes.")
+    if (tema or "general").strip().lower() == "guerra":
+        claves = ["guerra", "bombardeo", "ataque", "misil", "ofensiva", "alto el fuego", "invasión", "ejército", "muertos", "heridos"]
+        def normalizar(texto):
+            return "".join(c for c in unicodedata.normalize("NFD", texto.lower()) if unicodedata.category(c) != "Mn")
+        claves_norm = [normalizar(c) for c in claves]
+        puntuadas = []
+        for candidata in candidatos:
+            texto = normalizar(candidata["titulo"] + " " + candidata["resumen"])
+            puntos = sum(texto.count(clave) for clave in claves_norm)
+            if puntos > 0:
+                puntuadas.append((puntos, candidata))
+        if puntuadas:
+            puntos, elegida = random.choice(puntuadas)
+            print(f"Tema guerra: {len(puntuadas)} candidatas de conflicto; elegida con {puntos} puntos: {elegida['titulo']}")
+            return elegida
+        print("AVISO tema guerra: ninguna noticia de conflicto en las fuentes; se usa una noticia general.")
     random.shuffle(candidatos)
     return candidatos[0]
 
@@ -154,7 +172,17 @@ def llamar_groq(mensajes):
 
 def escribir_guion(noticia):
     objetivo = int(SEGUNDOS * PALABRAS_POR_SEGUNDO)
-    sistema = (
+    corto = SEGUNDOS <= 200
+    minimo = 0.85 if corto else 0.94
+    minimo_fallback = 0.85 if corto else 0.88
+    maximo = 1.05
+    if TEMA == "guerra":
+        estructura = ("Para este video corto de guerra ignora la estructura larga de la regla (5) y usa esta estructura obligatoria: intro breve; qué pasó; "
+                      "contexto; por qué importa; y cierre invitando a seguir el canal para estar "
+                      "informado de toda la noticia mundial. ")
+    else:
+        estructura = ""
+    sistema = estructura + (
         "Eres guionista de un canal de YouTube de noticias explicadas, en español neutro y claro. "
         "Reglas estrictas: (1) usa SOLO los hechos que aparecen en el texto de la noticia; no inventes cifras, "
         "nombres, fechas ni citas; (2) escribe todo con palabras nuevas, sin copiar frases del original; "
@@ -179,7 +207,7 @@ def escribir_guion(noticia):
             guion = limpiar_texto(str(d.get("guion", "")))
             n = len(guion.split())
             escenas = [str(x).strip() for x in d.get("escenas", []) if str(x).strip()]
-            if objetivo * 0.82 <= n <= objetivo * 1.02 and d.get("titulo") and escenas:
+            if objetivo * minimo <= n <= objetivo * maximo and d.get("titulo") and escenas:
                 etiquetas = [str(x).strip() for x in d.get("etiquetas", []) if str(x).strip()][:8]
                 return {
                     "titulo": limpiar_texto(str(d["titulo"]))[:95],
@@ -188,8 +216,8 @@ def escribir_guion(noticia):
                     "etiquetas": etiquetas,
                     "escenas": (escenas + BUSQUEDAS_RESPALDO)[:NUM_ESCENAS],
                 }
-            mejor, mejor_n = (d, n) if n > mejor_n else (mejor, mejor_n); print(f"  (guion con {n} palabras, objetivo {objetivo}; reintento)")
-    if mejor and mejor_n >= objetivo * 0.65 and mejor.get("titulo"): print(f"  (usando el mejor guion disponible: {mejor_n} palabras)"); return {"titulo": limpiar_texto(str(mejor["titulo"]))[:95], "guion": limpiar_texto(str(mejor.get("guion", ""))), "descripcion": limpiar_texto(str(mejor.get("descripcion", ""))), "etiquetas": [str(x).strip() for x in mejor.get("etiquetas", []) if str(x).strip()][:8], "escenas": ([str(x).strip() for x in mejor.get("escenas", []) if str(x).strip()] + BUSQUEDAS_RESPALDO)[:NUM_ESCENAS]} 
+            mejor, mejor_n = (d, n) if objetivo * minimo_fallback <= n <= objetivo * maximo and n > mejor_n else (mejor, mejor_n); print(f"  (guion con {n} palabras, objetivo {objetivo}; reintento)")
+    if mejor and mejor_n >= objetivo * minimo_fallback and mejor.get("titulo"): print(f"  (usando el mejor guion disponible: {mejor_n} palabras)"); return {"titulo": limpiar_texto(str(mejor["titulo"]))[:95], "guion": limpiar_texto(str(mejor.get("guion", ""))), "descripcion": limpiar_texto(str(mejor.get("descripcion", ""))), "etiquetas": [str(x).strip() for x in mejor.get("etiquetas", []) if str(x).strip()][:8], "escenas": ([str(x).strip() for x in mejor.get("escenas", []) if str(x).strip()] + BUSQUEDAS_RESPALDO)[:NUM_ESCENAS]} 
     raise RuntimeError("Groq no entrego un guion con el largo esperado.")
 
 
@@ -285,10 +313,28 @@ def crear_subtitulos(palabras, dur_total, ruta_ass):
         "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
         "MarginL, MarginR, MarginV, Encoding\n"
         "Style: Sub,DejaVu Sans,52,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,6,0,2,60,60,48,1\n"
-        "Style: Marca,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,0,8,40,40,30,1\n\n"
+        "Style: Marca,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,0,8,40,40,30,1\n"
+        "Style: CTA,DejaVu Sans,30,&H00FFFFFF,&H00FFFFFF,&HAA000000,&HAA000000,-1,0,0,0,100,100,0,0,3,12,0,7,36,36,170,1\n"
+        "Style: Segmento,DejaVu Sans,36,&H0000FFFF,&H0000FFFF,&HAA000000,&HAA000000,-1,0,0,0,100,100,0,0,3,10,0,8,40,40,85,1\n"
+        "\n"
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
     lineas = [f"Dialogue: 0,{tiempo_ass(0)},{tiempo_ass(dur_total)},Marca,,0,0,0,,{escapar_ass(NOMBRE_CANAL)}"]
+    for inicio_pct, fin_pct in ((0.08, 0.16), (0.45, 0.53), (0.82, 0.90)):
+        lineas.append(
+            f"Dialogue: 1,{tiempo_ass(dur_total * inicio_pct)},"
+            f"{tiempo_ass(dur_total * fin_pct)},CTA,,0,0,0,,"
+            "Síguenos para estar informado" + chr(92) + "Nde toda la noticia mundial"
+        )
+    segmentos = [("Qué pasó", 0.12), ("Contexto", 0.35), ("Por qué importa", 0.60), ("Nuestro análisis", 0.78)]
+    if dur_total <= 200:
+        segmentos = segmentos[:3]
+    for titulo_segmento, pct in segmentos:
+        inicio = dur_total * pct
+        lineas.append(
+            f"Dialogue: 1,{tiempo_ass(inicio)},{tiempo_ass(min(inicio + 4, dur_total))},"
+            f"Segmento,,0,0,0,,{titulo_segmento}"
+        )
     for i, g in enumerate(grupos):
         ini = g[0][0]
         fin = grupos[i + 1][0][0] if i + 1 < len(grupos) else min(dur_total, g[-1][1] + 0.4)
@@ -416,13 +462,13 @@ def subir_youtube(ruta, guion, noticia):
         f"{guion['descripcion']}\n\n"
         f"Fuente de la noticia: {noticia['fuente']} - {noticia['enlace']}\n"
         f"Analisis y guion editorial de Que Pasa y Por Que. Resumen elaborado por el canal con palabras propias. Voz generada con inteligencia artificial. "
-        f"Videos de archivo: Pixabay (licencia libre).\n\n#Noticias #Actualidad #Analisis"
+        f"Videos de archivo: Pixabay (licencia libre).\n\n#Noticias #Actualidad #Analisis" + (" #Guerra #Conflictos" if TEMA == "guerra" else "")
     )[:4900]
     cuerpo = {
         "snippet": {
             "title": guion["titulo"],
             "description": descripcion,
-            "tags": guion["etiquetas"],
+            "tags": guion["etiquetas"] + (["guerra", "conflictos"] if TEMA == "guerra" else []),
             "categoryId": "25",
             "defaultLanguage": "es",
             "defaultAudioLanguage": "es",
@@ -447,7 +493,7 @@ def subir_youtube(ruta, guion, noticia):
 # ----------------------------------------------------------------------------
 def producir_uno(historial):
     print("1) Buscando noticia...")
-    noticia = elegir_noticia(historial)
+    noticia = elegir_noticia(historial, TEMA)
     print(f"   {noticia['fuente']}: {noticia['titulo']}")
     print("2) Escribiendo guion...")
     guion = escribir_guion(noticia)
@@ -480,6 +526,8 @@ def producir_uno(historial):
         "id": noticia["id"], "titulo_fuente": noticia["titulo"], "titulo": guion["titulo"],
         "fuente": noticia["fuente"], "enlace": noticia["enlace"], "youtube_id": vid,
         "fecha": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "tipo": "guerra" if TEMA == "guerra" else "largo", "tema": TEMA,
+        "duracion_medida_segundos": round(dur + 0.6, 2),
     })
     historial["clips"].extend(ids)
 
@@ -497,6 +545,7 @@ def main():
     fallos = 0
     for n in range(CANTIDAD):
         print(f"\n=== Video {n + 1} de {CANTIDAD} ===")
+        print(f"Tema: {TEMA} | Segundos objetivo: {SEGUNDOS} | Escenas: {NUM_ESCENAS} | Privacidad: {PRIVACIDAD}")
         try:
             producir_uno(historial)
             guardar_historial(historial)
