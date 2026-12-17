@@ -46,6 +46,15 @@ FUENTES = [
     ("France 24 Español", "https://www.france24.com/es/rss"),
     ("ONU Noticias", "https://news.un.org/feed/subscribe/es/news/all/rss.xml"),
 ]
+# Fuentes de Republica Dominicana (15-25% de las noticias, ver elegir_noticia)
+FUENTES_DOMINICANAS = [
+    ("Diario Libre", "https://www.diariolibre.com/rss/actualidad.xml"),
+    ("Diario Libre", "https://www.diariolibre.com/rss/politica.xml"),
+    ("El Nuevo Diario", "https://elnuevodiario.com.do/feed/"),
+    ("Acento", "https://acento.com.do/feed/"),
+    ("CDN", "https://cdn.com.do/feed/"),
+]
+FUENTES += FUENTES_DOMINICANAS
 
 BUSQUEDAS_RESPALDO = ["city skyline", "world map", "technology", "nature landscape", "people walking", "newspaper"]
 UA = {"User-Agent": "Mozilla/5.0 (compatible; CanalAutomatico/1.0)"}
@@ -92,6 +101,18 @@ def se_parece(a, b):
     return len(pa & pb) / len(pa | pb) > 0.5
 
 
+def normalizar_texto(texto):
+    return "".join(c for c in unicodedata.normalize("NFD", (texto or "").lower()) if unicodedata.category(c) != "Mn")
+
+
+def es_dominicana(noticia):
+    if noticia.get("fuente") in {n for n, _ in FUENTES_DOMINICANAS}:
+        return True
+    texto = normalizar_texto(noticia.get("titulo", "") + " " + noticia.get("resumen", ""))
+    claves = ["republica dominicana", "dominicano", "dominicana", "santo domingo", "santiago de los caballeros", "punta cana", "abinader"]
+    return any(clave in texto for clave in claves)
+
+
 def elegir_noticia(historial, tema="general"):
     usados = {v["id"] for v in historial["videos"]}
     titulos_previos = [v["titulo_fuente"] for v in historial["videos"][-60:] if "titulo_fuente" in v]
@@ -118,6 +139,16 @@ def elegir_noticia(historial, tema="general"):
             candidatos.append({"id": ident, "titulo": titulo, "resumen": resumen[:1500], "enlace": enlace, "fuente": nombre})
     if not candidatos:
         raise RuntimeError("No encontre noticias nuevas en las fuentes.")
+    videos_previos = historial.get("videos", [])
+    total_previos = len(videos_previos)
+    rd_previas = sum(1 for v in videos_previos if v.get("origen") == "República Dominicana" or es_dominicana({"fuente": v.get("fuente", ""), "titulo": v.get("titulo", ""), "resumen": ""}))
+    necesita_rd = rd_previas < round((total_previos + 1) * 0.20)
+    evitar_rd = total_previos > 0 and rd_previas / total_previos > 0.25
+    print(f"Proporción dominicana en historial: {rd_previas}/{total_previos} ({(rd_previas / total_previos if total_previos else 0):.0%}); objetivo 15-25%")
+    if evitar_rd:
+        sin_rd = [c for c in candidatos if not es_dominicana(c)]
+        if sin_rd:
+            candidatos = sin_rd
     if (tema or "general").strip().lower() == "guerra":
         claves = ["guerra", "bombardeo", "ataque", "misil", "ofensiva", "alto el fuego", "invasión", "ejército", "muertos", "heridos"]
         def normalizar(texto):
@@ -130,10 +161,21 @@ def elegir_noticia(historial, tema="general"):
             if puntos > 0:
                 puntuadas.append((puntos, candidata))
         if puntuadas:
+            puntuadas_rd = [(p, c) for p, c in puntuadas if es_dominicana(c)]
+            if necesita_rd and puntuadas_rd:
+                print("Cuota dominicana: se prefiere una noticia de conflicto de República Dominicana.")
+                puntuadas = puntuadas_rd
             puntos, elegida = random.choice(puntuadas)
             print(f"Tema guerra: {len(puntuadas)} candidatas de conflicto; elegida con {puntos} puntos: {elegida['titulo']}")
             return elegida
         print("AVISO tema guerra: ninguna noticia de conflicto en las fuentes; se usa una noticia general.")
+    if necesita_rd:
+        candidatas_rd = [c for c in candidatos if es_dominicana(c)]
+        if candidatas_rd:
+            elegida = random.choice(candidatas_rd)
+            print(f"Cuota dominicana (15-25%): noticia de República Dominicana de {elegida['fuente']}: {elegida['titulo']}")
+            return elegida
+        print("AVISO cuota dominicana: no hay candidatas dominicanas nuevas; se usa una noticia mundial.")
     random.shuffle(candidatos)
     return candidatos[0]
 
@@ -177,7 +219,7 @@ def escribir_guion(noticia):
     minimo_fallback = 0.85 if corto else 0.88
     maximo = 1.05
     if TEMA == "guerra":
-        estructura = ("Para este video corto de guerra ignora la estructura larga de la regla (5) y usa esta estructura obligatoria: intro breve; qué pasó; "
+        estructura = ("Para este video corto de guerra ignora la estructura larga de la regla (5) y usa esta estructura obligatoria: gancho fuerte en los primeros 5 segundos (primera frase de máximo 15 palabras con el hecho más impactante, sin clickbait); intro breve; qué pasó; "
                       "contexto; por qué importa; y cierre invitando a seguir el canal para estar "
                       "informado de toda la noticia mundial. ")
     else:
@@ -316,6 +358,7 @@ def crear_subtitulos(palabras, dur_total, ruta_ass):
         "Style: Marca,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,4,0,8,40,40,30,1\n"
         "Style: CTA,DejaVu Sans,30,&H00FFFFFF,&H00FFFFFF,&HAA000000,&HAA000000,-1,0,0,0,100,100,0,0,3,12,0,7,36,36,170,1\n"
         "Style: Segmento,DejaVu Sans,36,&H0000FFFF,&H0000FFFF,&HAA000000,&HAA000000,-1,0,0,0,100,100,0,0,3,10,0,8,40,40,85,1\n"
+        "Style: Gancho,DejaVu Sans,40,&H00FFFFFF,&H00FFFFFF,&HAA000000,&HAA000000,-1,0,0,0,100,100,0,0,3,12,0,8,60,60,85,1\n"
         "\n"
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
@@ -335,6 +378,13 @@ def crear_subtitulos(palabras, dur_total, ruta_ass):
             f"Dialogue: 1,{tiempo_ass(inicio)},{tiempo_ass(min(inicio + 4, dur_total))},"
             f"Segmento,,0,0,0,,{titulo_segmento}"
         )
+    if TEMA == "guerra" and dur_total <= 200 and palabras:
+        gancho = [palabra for ini, fin, palabra in palabras if ini < 5][:12]
+        mitad = (len(gancho) + 1) // 2
+        texto_gancho = escapar_ass(" ".join(gancho[:mitad]).upper())
+        if gancho[mitad:]:
+            texto_gancho += chr(92) + "N" + escapar_ass(" ".join(gancho[mitad:]).upper())
+        lineas.append(f"Dialogue: 1,{tiempo_ass(0)},{tiempo_ass(5)},Gancho,,0,0,0,,{texto_gancho}")
     for i, g in enumerate(grupos):
         ini = g[0][0]
         fin = grupos[i + 1][0][0] if i + 1 < len(grupos) else min(dur_total, g[-1][1] + 0.4)
@@ -527,6 +577,7 @@ def producir_uno(historial):
         "fuente": noticia["fuente"], "enlace": noticia["enlace"], "youtube_id": vid,
         "fecha": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "tipo": "guerra" if TEMA == "guerra" else "largo", "tema": TEMA,
+        "origen": "República Dominicana" if es_dominicana(noticia) else "mundial",
         "duracion_medida_segundos": round(dur + 0.6, 2),
     })
     historial["clips"].extend(ids)
