@@ -215,7 +215,7 @@ def escribir_guion(noticia):
     objetivo = int(SEGUNDOS * PALABRAS_POR_SEGUNDO)
     corto = SEGUNDOS <= 200
     minimo = 0.85 if corto else 0.94
-    minimo_fallback = 0.85 if corto else 0.88
+    minimo_fallback = 0.65
     maximo = 1.05
     if TEMA == "guerra":
         estructura = ("Para este video corto de guerra ignora la estructura larga de la regla (5) y usa esta estructura obligatoria: gancho fuerte en los primeros 5 segundos (primera frase de máximo 15 palabras con el hecho más impactante, sin clickbait); intro breve; qué pasó; "
@@ -244,7 +244,10 @@ def escribir_guion(noticia):
     )
     mejor, mejor_n = None, 0    
     for _ in range(5):
-            d = llamar_groq([{"role": "system", "content": sistema}, {"role": "user", "content": usuario}])
+            try:
+                d = llamar_groq([{"role": "system", "content": sistema}, {"role": "user", "content": usuario}])
+            except RuntimeError as e:
+                print(f"  (intento de guion fallo: {e}; reintento)"); continue
             guion = limpiar_texto(str(d.get("guion", "")))
             n = len(guion.split())
             escenas = [str(x).strip() for x in d.get("escenas", []) if str(x).strip()]
@@ -257,8 +260,29 @@ def escribir_guion(noticia):
                     "etiquetas": etiquetas,
                     "escenas": (escenas + BUSQUEDAS_RESPALDO)[:NUM_ESCENAS],
                 }
-            mejor, mejor_n = (d, n) if objetivo * minimo_fallback <= n <= objetivo * maximo and n > mejor_n else (mejor, mejor_n); print(f"  (guion con {n} palabras, objetivo {objetivo}; reintento)")
-    if mejor and mejor_n >= objetivo * minimo_fallback and mejor.get("titulo"): print(f"  (usando el mejor guion disponible: {mejor_n} palabras)"); return {"titulo": limpiar_texto(str(mejor["titulo"]))[:95], "guion": limpiar_texto(str(mejor.get("guion", ""))), "descripcion": limpiar_texto(str(mejor.get("descripcion", ""))), "etiquetas": [str(x).strip() for x in mejor.get("etiquetas", []) if str(x).strip()][:8], "escenas": ([str(x).strip() for x in mejor.get("escenas", []) if str(x).strip()] + BUSQUEDAS_RESPALDO)[:NUM_ESCENAS]} 
+            mejor, mejor_n = (d, n) if n > mejor_n and d.get("titulo") and escenas else (mejor, mejor_n); print(f"  (guion con {n} palabras, objetivo {objetivo}; reintento)")
+    for _ in range(2):
+        if not mejor or mejor_n >= objetivo * minimo:
+            break
+        faltan = objetivo - mejor_n
+        ampliacion = (
+            f"El guion anterior quedo corto: tiene {mejor_n} palabras y debe llegar a unas {objetivo} palabras (faltan unas {faltan}). "
+            "Reescribelo completo ampliando cada seccion (intro, que paso, contexto y antecedentes, que significa y por que importa, "
+            "opinion editorial y cierre) con los MISMOS hechos de la noticia: no inventes cifras, nombres, fechas ni citas, "
+            "sin rellenar con frases vacias ni repetir ideas. Devuelve SOLO el mismo JSON con titulo, guion, descripcion, etiquetas y escenas.\n\n"
+            f"Noticia (fuente: {noticia['fuente']}):\nTitular: {noticia['titulo']}\nResumen: {noticia['resumen']}\n\n"
+            f"Guion anterior:\n{limpiar_texto(str(mejor.get('guion', '')))}"
+        )
+        try:
+            d = llamar_groq([{"role": "system", "content": sistema}, {"role": "user", "content": ampliacion}])
+        except RuntimeError as e:
+            print(f"  (ampliacion de guion fallo: {e})"); break
+        guion = limpiar_texto(str(d.get("guion", ""))); n = len(guion.split())
+        escenas = [str(x).strip() for x in d.get("escenas", []) if str(x).strip()]
+        print(f"  (guion ampliado: {n} palabras, objetivo {objetivo})")
+        if n > mejor_n and d.get("titulo") and escenas:
+            mejor, mejor_n = d, n
+    if mejor and mejor_n >= objetivo * minimo_fallback and mejor.get("titulo"): print(f"  (FALLBACK: usando el mejor guion disponible: {mejor_n} palabras, objetivo {objetivo})"); return {"titulo": limpiar_texto(str(mejor["titulo"]))[:95], "guion": limpiar_texto(str(mejor.get("guion", ""))), "descripcion": limpiar_texto(str(mejor.get("descripcion", ""))), "etiquetas": [str(x).strip() for x in mejor.get("etiquetas", []) if str(x).strip()][:8], "escenas": ([str(x).strip() for x in mejor.get("escenas", []) if str(x).strip()] + BUSQUEDAS_RESPALDO)[:NUM_ESCENAS]} 
     raise RuntimeError("Groq no entrego un guion con el largo esperado.")
 
 
